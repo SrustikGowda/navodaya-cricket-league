@@ -42,6 +42,11 @@ async function main() {
     await db.execute("update seasons set fee_paise = 400000 where year = 2026 and fee_paise is null");
     console.log(`Added ${COUNT} sample approved teams and a sample entry fee.`);
   }
+  // SEED_OPEN_REGISTRATION=1 also opens team registration for the next 30 days, so the registration form can be tried.
+  if (process.env.SEED_OPEN_REGISTRATION === "1") {
+    await db.execute("update seasons set registration_announced = true, registration_closes_at = now() + interval '30 days' where year = 2026");
+    console.log("Registration is open for 30 days.");
+  }
   await db.close();
 }
 
