@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { batchChoices, OTHER_BATCH, parseBatchChoice } from "@/lib/batches";
 import { normalizeName } from "@/lib/format";
 import { postJson, RequestError } from "./post-json";
 
@@ -35,7 +34,6 @@ export function RegistrationForm({
   dueLabel,
   takenNames,
   takenBatches,
-  latestBatchYear,
 }: {
   rulesVersion: string | null;
   feePaise: number | null;
@@ -43,8 +41,6 @@ export function RegistrationForm({
   dueLabel: string | null;
   takenNames: string[];
   takenBatches: { admission: number; leaving: number }[];
-  /** The year the newest batch leaves, which ends the Batch list. */
-  latestBatchYear: number;
 }) {
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
@@ -52,9 +48,6 @@ export function RegistrationForm({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [leavingYear, setLeavingYear] = useState("");
-  const [batchValue, setBatchValue] = useState("");
-  const choices = batchChoices(latestBatchYear);
-  const taken = new Set(takenBatches.map((batch) => `${batch.admission}-${batch.leaving}`));
   const feeRequired = feePaise != null && feePaise > 0 && Boolean(feeLabel);
   const leavingNumber = Number(leavingYear);
   const feeExempt = Number.isInteger(leavingNumber) && leavingNumber >= 2021;
@@ -71,7 +64,7 @@ export function RegistrationForm({
       const fieldName: Record<string, string> = {
         teamName: "teamName",
         admission: "batchAdmissionYear",
-        batch: "batch",
+        batch: "batchAdmissionYear",
         leaving: "batchLeavingYear",
         captainName: "captainName",
         email: "captainEmail",
@@ -87,14 +80,13 @@ export function RegistrationForm({
       return;
     }
     const data = new FormData(form);
-    const batch = readBatch(form);
     sending.current = true;
     setPending(true);
     try {
       const saved = await postJson("/api/register", {
         teamName: String(data.get("teamName") ?? ""),
-        batchAdmissionYear: batch.admission,
-        batchLeavingYear: batch.leaving,
+        batchAdmissionYear: Number(data.get("batchAdmissionYear")),
+        batchLeavingYear: Number(data.get("batchLeavingYear")),
         captainName: String(data.get("captainName") ?? ""),
         captainEmail: String(data.get("captainEmail") ?? ""),
         captainPhone: String(data.get("captainPhone") ?? ""),
@@ -120,7 +112,7 @@ export function RegistrationForm({
       if (caught instanceof RequestError && (caught.code === "duplicate_name" || caught.code === "duplicate_batch")) {
         const duplicate: FieldErrors = caught.code === "duplicate_name" ? { teamName: DUPLICATE_NAME } : { batch: DUPLICATE_BATCH };
         setFieldErrors(duplicate);
-        const field = form.querySelector<HTMLElement>(`[name="${caught.code === "duplicate_name" ? "teamName" : "batch"}"]`);
+        const field = form.querySelector<HTMLElement>(`[name="${caught.code === "duplicate_name" ? "teamName" : "batchAdmissionYear"}"]`);
         field?.focus();
       } else {
         setError(caught instanceof Error ? caught.message : "Nothing was submitted and no reference was issued.");
@@ -144,9 +136,7 @@ export function RegistrationForm({
 
   function refreshClaims(event: React.FormEvent<HTMLFormElement>) {
     const form = event.currentTarget;
-    setBatchValue(String(new FormData(form).get("batch") ?? ""));
-    const picked = readBatch(form).leaving;
-    setLeavingYear(Number.isFinite(picked) ? String(picked) : "");
+    setLeavingYear(String(new FormData(form).get("batchLeavingYear") ?? "").trim());
     const clashes = claimWarnings(form, takenNames, takenBatches);
     setFieldErrors((current) => ({
       ...current,
@@ -169,37 +159,19 @@ export function RegistrationForm({
             <input className="text-input" name="teamName" type="text" required minLength={2} autoComplete="organization" aria-invalid={Boolean(fieldErrors.teamName)} />
             {fieldErrors.teamName ? <span className="field-error">{fieldErrors.teamName}</span> : null}
           </label>
-          <label className="field">
-            <span className="field-label">Batch</span>
-            <select className="text-input" name="batch" required defaultValue="" aria-invalid={Boolean(fieldErrors.batch)}>
-              <option value="">Choose</option>
-              {choices.map((choice) => {
-                const claimed = taken.has(choice.value);
-                return (
-                  <option key={choice.value} value={choice.value} disabled={claimed}>
-                    {choice.label}
-                    {claimed ? " · already registered" : ""}
-                  </option>
-                );
-              })}
-              <option value={OTHER_BATCH}>Other batch (type the years)</option>
-            </select>
-            {fieldErrors.batch ? <span className="field-error" role="alert">{fieldErrors.batch}</span> : null}
-          </label>
-          {batchValue === OTHER_BATCH ? (
-            <div className="year-row">
-              <label className="field">
-                <span className="field-label">Admission year</span>
-                <input className="text-input" name="batchAdmissionYear" type="number" inputMode="numeric" required min={1960} max={2100} placeholder="e.g. 2008" autoComplete="off" aria-invalid={Boolean(fieldErrors.admission || fieldErrors.batch)} />
-                {fieldErrors.admission ? <span className="field-error">{fieldErrors.admission}</span> : null}
-              </label>
-              <label className="field">
-                <span className="field-label">Leaving year</span>
-                <input className="text-input" name="batchLeavingYear" type="number" inputMode="numeric" required min={1960} max={2100} placeholder="e.g. 2015" autoComplete="off" aria-invalid={Boolean(fieldErrors.leaving || fieldErrors.batch)} />
-                {fieldErrors.leaving ? <span className="field-error">{fieldErrors.leaving}</span> : null}
-              </label>
-            </div>
-          ) : null}
+          <div className="year-row">
+            <label className="field">
+              <span className="field-label">Admission year</span>
+              <input className="text-input" name="batchAdmissionYear" type="number" inputMode="numeric" required min={1960} max={2100} placeholder="e.g. 2008" autoComplete="off" aria-invalid={Boolean(fieldErrors.admission || fieldErrors.batch)} />
+              {fieldErrors.admission ? <span className="field-error">{fieldErrors.admission}</span> : null}
+            </label>
+            <label className="field">
+              <span className="field-label">Leaving year</span>
+              <input className="text-input" name="batchLeavingYear" type="number" inputMode="numeric" required min={1960} max={2100} placeholder="e.g. 2015" autoComplete="off" aria-invalid={Boolean(fieldErrors.leaving || fieldErrors.batch)} />
+              {fieldErrors.leaving ? <span className="field-error">{fieldErrors.leaving}</span> : null}
+            </label>
+          </div>
+          {fieldErrors.batch ? <p className="field-error" role="alert">{fieldErrors.batch}</p> : null}
         </div>
       </fieldset>
       <fieldset className="details" disabled={pending}>
@@ -260,22 +232,13 @@ export function RegistrationForm({
   );
 }
 
-/** The batch the form holds: the dropdown's choice, or the two typed years when "Other" is chosen. NaN when none is chosen yet. */
-function readBatch(form: HTMLFormElement): { admission: number; leaving: number } {
-  const data = new FormData(form);
-  const choice = String(data.get("batch") ?? "");
-  const picked = parseBatchChoice(choice);
-  if (picked) return picked;
-  if (choice === OTHER_BATCH) return { admission: Number(data.get("batchAdmissionYear")), leaving: Number(data.get("batchLeavingYear")) };
-  return { admission: Number.NaN, leaving: Number.NaN };
-}
-
 function claimWarnings(form: HTMLFormElement, names: string[], batches: { admission: number; leaving: number }[]): FieldErrors {
   const read = (name: string) => String(new FormData(form).get(name) ?? "").trim();
   const errors: FieldErrors = {};
   const teamName = read("teamName");
   if (teamName.length >= 2 && names.includes(normalizeName(teamName))) errors.teamName = DUPLICATE_NAME;
-  const { admission, leaving } = readBatch(form);
+  const admission = Number(read("batchAdmissionYear"));
+  const leaving = Number(read("batchLeavingYear"));
   if (Number.isInteger(admission) && Number.isInteger(leaving) && batches.some((batch) => batch.admission === admission && batch.leaving === leaving)) {
     errors.batch = DUPLICATE_BATCH;
   }
@@ -286,14 +249,11 @@ function validate(form: HTMLFormElement, names: string[], batches: { admission: 
   const read = (name: string) => String(new FormData(form).get(name) ?? "").trim();
   const errors: FieldErrors = { ...claimWarnings(form, names, batches) };
   if (!errors.teamName && read("teamName").length < 2) errors.teamName = "Enter the team name.";
-  const { admission, leaving } = readBatch(form);
-  if (!read("batch")) {
-    errors.batch = "Choose the batch.";
-  } else if (read("batch") === OTHER_BATCH) {
-    if (!Number.isInteger(admission) || admission < 1960 || admission > 2100) errors.admission = "Enter the admission year.";
-    if (!Number.isInteger(leaving) || leaving < 1960 || leaving > 2100) errors.leaving = "Enter the leaving year.";
-    else if (!errors.admission && leaving < admission) errors.leaving = "The leaving year cannot be earlier than the admission year.";
-  }
+  const admission = Number(read("batchAdmissionYear"));
+  const leaving = Number(read("batchLeavingYear"));
+  if (!Number.isInteger(admission) || admission < 1960 || admission > 2100) errors.admission = "Enter the admission year.";
+  if (!Number.isInteger(leaving) || leaving < 1960 || leaving > 2100) errors.leaving = "Enter the leaving year.";
+  else if (!errors.admission && leaving < admission) errors.leaving = "The leaving year cannot be earlier than the admission year.";
   if (read("captainName").length < 2) errors.captainName = "Enter the captain's name.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(read("captainEmail"))) errors.email = "Enter a valid email address.";
   const digits = read("captainPhone").replace(/\D/g, "");
