@@ -1973,3 +1973,9 @@ body:has(.history-page) .mobile-nav > a[aria-current="page"]::after { transform:
 .an-bars small { color: #a89f90; font-size: 0.72rem; white-space: nowrap; }
 .an-path { margin-left: 0.4rem; font-size: 0.8rem; overflow-wrap: anywhere; }
 .an-note { max-width: 46rem; font-size: 0.86rem; }
+
+/* Registration: the Batch dropdown. Its list opens white, as the browser draws it, so the choices stay easy to read. */
+.register-form select.text-input { cursor: pointer; }
+.register-form select.text-input:invalid { color: #a89f90; }
+.register-form select.text-input option { color: #17140f; background: #fff; }
+.register-form select.text-input option:disabled { color: #8a8478; }

@@ -51,6 +51,7 @@ export default async function RegisterPage() {
               dueLabel={season.feeDueAt ? `by ${formatIst(season.feeDueAt)}` : null}
               takenNames={claims.names}
               takenBatches={claims.batches}
+              latestBatchYear={Math.max(season.year, 2026)}
             />
           </>
         ) : (
