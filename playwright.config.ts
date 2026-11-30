@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "e2e",
-  testIgnore: ["**/draw.spec.ts", "**/draw20.spec.ts", "**/register.spec.ts"],
+  testIgnore: "**/draw.spec.ts",
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
